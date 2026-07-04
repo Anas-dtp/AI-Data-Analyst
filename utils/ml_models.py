@@ -3,6 +3,7 @@
 Provides functions to detect task type, build preprocessing pipelines,
 train and evaluate multiple models, and save trained models.
 """
+import inspect
 from typing import List, Tuple, Dict, Any
 import pandas as pd
 import numpy as np
@@ -30,6 +31,16 @@ except Exception:
     HAS_XGBOOST = False
 
 
+def _get_onehot_encoder_kwargs() -> Dict[str, Any]:
+    signature = inspect.signature(OneHotEncoder.__init__)
+    params = signature.parameters
+    if "sparse_output" in params:
+        return {"handle_unknown": "ignore", "sparse_output": False}
+    if "sparse" in params:
+        return {"handle_unknown": "ignore", "sparse": False}
+    return {"handle_unknown": "ignore"}
+
+
 def detect_task_type(df: pd.DataFrame, target: str) -> str:
     s = df[target]
     if pd.api.types.is_numeric_dtype(s) and s.nunique(dropna=True) > 10:
@@ -50,7 +61,7 @@ def build_preprocessor(df: pd.DataFrame, features: List[str] = None) -> ColumnTr
 
     categorical_transformer = Pipeline(steps=[
         ("imputer", SimpleImputer(strategy="constant", fill_value="__missing__")),
-        ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
+        ("onehot", OneHotEncoder(**_get_onehot_encoder_kwargs()))
     ])
 
     preprocessor = ColumnTransformer(
